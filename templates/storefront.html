@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ store[1] }} · Storefront</title><link rel="stylesheet" href="{{ url_for('static',filename='experience.css') }}"></head>
+<body class="shop"><header><strong>{{ store[1] }}</strong><nav aria-label="Demo stores">{% for id,name,_ in stores %}{% if id != store[0] %}<a href="{{ url_for('storefront',business=id) }}">{{ name }}</a>{% endif %}{% endfor %}</nav></header>
+<main><div class="cover"><p>Customer care</p><h1>Shopping at<br>{{ store[1] }}.</h1><p>Questions about your order? Open the policy assistant for this store’s returns, shipping and hours.</p></div>
+<a href="{{ url_for('owner.dashboard',business=store[0]) }}">Manage store policies →</a></main>
+<script defer src="{{ url_for('static',filename='embed.js') }}" data-store="{{ store[0] }}"></script></body></html>

@@ -1,18 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PolicyBot</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='experience.css') }}"></head><body><main>{% if widget %}<h1>{{ widget[1] }}</h1><input type="hidden" id="store" value="{{ widget[0] }}">{% else %}<a id="owner-link" href="{{ url_for('owner.dashboard', business=selected) }}">Owner dashboard</a><h1>PolicyBot</h1><p>Ask your store about returns, refunds, shipping or hours.</p>
+<label for="store">Business</label><select id="store">{% for id,name,description in businesses %}<option value="{{ id }}" {% if id == selected %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}
+<div class="starters" aria-label="Suggested questions"><button type="button">What are your hours?</button><button type="button">What is the return policy?</button><button type="button">How long does shipping take?</button></div><section role="log" id="log" aria-live="polite"></section>
+<form id="chat"><label for="question">Your question</label><input id="question" required maxlength="1000" placeholder="Can I return my purchase?">
+<div id="follow"></div><button id="send">Send</button><span role="status" id="progress"></span></form></main>
+<script>
+const find = id => document.getElementById(id);
+const labels = {purchase_date:"Purchase date",receipt:"Do you have the receipt?",unused:"Is the item unused?",final_sale:"Was it marked final sale?"};
+let facts = {};
+for (const starter of document.querySelectorAll(".starters button")) {
+  starter.onclick = () => {
+    if (find("send").disabled) return;
+    clearFollow();
+    find("question").value = starter.textContent;
+    find("chat").requestSubmit();
+  };
+}
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && parent !== window) parent.postMessage("policybot:close","*");
+});
+function clearFollow() { facts = {}; find("follow").replaceChildren(); }
+function syncOwnerLink() {
+  const link = find("owner-link");
+  if (link) link.search = new URLSearchParams({business: find("store").value});
+}
+syncOwnerLink();
+find("store").onchange = () => { syncOwnerLink(); clearFollow(); find("log").replaceChildren(); find("question").value = ""; };
+find("question").oninput = clearFollow;
+find("chat").onsubmit = async event => {
+  event.preventDefault();
+  const store = find("store"), question = find("question"), button = find("send");
+  for (const input of find("follow").querySelectorAll("input,select")) {
+    facts[input.name] = input.type === "date" ? input.value : input.value === "yes";
+  }
+  store.disabled = question.disabled = button.disabled = true;
+  find("progress").textContent = "Checking store policy…";
+  try {
+    const response = await fetch({{ (url_for("chat", business=widget[0]) if widget else "/api/chat")|tojson }},{signal:AbortSignal.timeout(15000),method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({business_id:Number(store.value),question:question.value,facts})});
+    const data = await response.json();
+    if (!response.ok) throw Error(data.error);
+    const entry = document.createElement("article"), prompt = document.createElement("strong"), reply = document.createElement("p");
+    prompt.textContent = question.value; reply.textContent = data.answer; entry.append(prompt,reply); find("log").append(entry);
+    find("follow").replaceChildren();
+    for (const field of data.needed || []) {
+      const label = document.createElement("label"); label.textContent = labels[field];
+      const input = document.createElement(field === "purchase_date" ? "input" : "select");
+      input.name = field; input.required = true;
+      if (field === "purchase_date") input.type = "date";
+      else for (const [text,value] of [["Choose…",""],["Yes","yes"],["No","no"]]) input.add(new Option(text,value));
+      label.append(input); find("follow").append(label);
+    }
+    if (!data.needed) { clearFollow(); question.value = ""; }
+    find("progress").textContent = "";
+    entry.scrollIntoView({block:"nearest"});
+  } catch (error) {
+    find("progress").textContent = "Could not get an answer. Press Send to retry.";
+  } finally { store.disabled = question.disabled = button.disabled = false; (find("follow").querySelector("input,select") || question).focus(); }
+};
+</script></body></html>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>PolicyBot</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-    <div class="container text-center mt-5">
-        <h1>Welcome to PolicyBot</h1>
-        <p>A Rule-Based AI Chatbot for Small Businesses</p>
-        <button class="btn btn-primary">
-            Get Started
-        </button>
-    </div>
-</body>
-</html>
+
+
